@@ -1,5 +1,7 @@
 /**
- * The on-screen buttons. Each one either inserts text at the cursor or runs an action.
+ * The on-screen buttons. Each one either inserts at the cursor or runs an action.
+ * `insert` is an editor template: plain characters plus ^{} (exponent), ^{2},
+ * \frac (fraction), \sqrt, \root{} (nth root) and \root{3} (cube root) — see editor.ts.
  * `alt` is what the button does while "2nd" is on; `hyp` while "hyp" is on.
  * `keys` lists the physical keys that light the button up when pressed.
  */
@@ -45,17 +47,17 @@ export const SCIENCE: Key[] = [
     hyp: f('cosh', 'cosh(', 'Hyperbolic cosine'), hypAlt: f('cosh<sup>−1</sup>', 'acosh(', 'Inverse hyperbolic cosine') },
   { id: 'tan', kind: 'fn', ...f('tan', 'tan(', 'Tangent'), alt: f('tan<sup>−1</sup>', 'atan(', 'Arctangent'),
     hyp: f('tanh', 'tanh(', 'Hyperbolic tangent'), hypAlt: f('tanh<sup>−1</sup>', 'atanh(', 'Inverse hyperbolic tangent') },
-  { id: 'ln', kind: 'fn', ...f('ln', 'ln(', 'Natural logarithm'), alt: f('e<sup>x</sup>', 'e^(', 'e to the power') },
-  { id: 'log', kind: 'fn', ...f('log', 'log(', 'Logarithm base 10 — log(x, b) for base b'), alt: f('10<sup>x</sup>', '10^(', 'Ten to the power') },
+  { id: 'ln', kind: 'fn', ...f('ln', 'ln(', 'Natural logarithm'), alt: f('e<sup>x</sup>', 'e^{}', 'e to the power') },
+  { id: 'log', kind: 'fn', ...f('log', 'log(', 'Logarithm base 10 — log(x, b) for base b'), alt: f('10<sup>x</sup>', '10^{}', 'Ten to the power') },
 
-  { id: 'sq', kind: 'fn', ...f('x<sup>2</sup>', '^2', 'Square'), alt: f('x<sup>3</sup>', '^3', 'Cube') },
-  { id: 'pow', kind: 'fn', ...f('x<sup>y</sup>', '^', 'Power (type ^)'), keys: ['^'] },
-  { id: 'sqrt', kind: 'fn', ...f('√x', '√(', 'Square root'), alt: f('<sup>3</sup>√x', '∛(', 'Cube root') },
-  { id: 'root', kind: 'fn', ...f('<sup>y</sup>√x', 'root(', 'Nth root: root(x, n)'), alt: f('log<sub>y</sub>x', 'log(', 'Logarithm in any base: log(x, base)') },
-  { id: 'inv', kind: 'fn', ...f('1/x', '^(−1)', 'Reciprocal'), alt: f('2<sup>x</sup>', '2^(', 'Two to the power') },
+  { id: 'sq', kind: 'fn', ...f('x<sup>2</sup>', '^{2}', 'Square'), alt: f('x<sup>3</sup>', '^{3}', 'Cube') },
+  { id: 'pow', kind: 'fn', ...f('x<sup>y</sup>', '^{}', 'Power (type ^ — leave the exponent with → or Tab)'), keys: ['^'] },
+  { id: 'sqrt', kind: 'fn', ...f('√x', '\\sqrt', 'Square root'), alt: f('<sup>3</sup>√x', '\\root{3}', 'Cube root') },
+  { id: 'root', kind: 'fn', ...f('<sup>y</sup>√x', '\\root{}', 'Nth root: index first, then → for the radicand'), alt: f('log<sub>y</sub>x', 'log(', 'Logarithm in any base: log(x, base)') },
+  { id: 'inv', kind: 'fn', ...f('x<sup>−1</sup>', '^{−1}', 'Reciprocal'), alt: f('2<sup>x</sup>', '2^{}', 'Two to the power') },
 
   { id: 'fact', kind: 'fn', ...f('x!', '!', 'Factorial (type !)'), keys: ['!'] },
-  { id: 'pct', kind: 'fn', ...f('%', '%', 'Percent: 50% = 0.5 (type %)'), keys: ['%'] },
+  { id: 'pct', kind: 'fn', ...f('%', '%', 'Percent: 50% = 0.5 (type %)'), keys: ['%'], alt: f('mod', ' mod ', 'Remainder: 7 mod 3 = 1') },
   { id: 'abs', kind: 'fn', ...f('|x|', 'abs(', 'Absolute value') },
   { id: 'ncr', kind: 'fn', ...f('<i>n</i>C<i>r</i>', 'nCr(', 'Combinations: nCr(n, r)'), alt: f('gcd', 'gcd(', 'Greatest common divisor: gcd(a, b)') },
   { id: 'npr', kind: 'fn', ...f('<i>n</i>P<i>r</i>', 'nPr(', 'Permutations: nPr(n, r)'), alt: f('lcm', 'lcm(', 'Least common multiple: lcm(a, b)') },
@@ -72,12 +74,12 @@ export const NUMPAD: Key[] = [
   { id: 'lparen', kind: 'op', ...f('(', '(', 'Open bracket'), keys: ['('] },
   { id: 'rparen', kind: 'op', ...f(')', ')', 'Close bracket'), keys: [')'] },
   { id: 'comma', kind: 'op', ...f(',', ',', 'Separates values: log(8, 2), nCr(5, 2)'), keys: [','] },
-  { id: 'mod', kind: 'op', ...f('mod', ' mod ', 'Remainder: 7 mod 3 = 1') },
+  { id: 'frac', kind: 'op', ...f('<span class="mini-frac"><span>□</span><span>□</span></span>', '\\frac', 'Fraction (type // ) — the number before the cursor becomes the numerator; ↑ ↓ switch boxes') },
 
   { id: 'clear', kind: 'ctl', label: 'AC', action: 'clear', title: 'Clear all (Esc)', keys: ['Escape'] },
   { id: 'back', kind: 'ctl', label: '⌫', action: 'backspace', title: 'Delete (Backspace)', keys: ['Backspace'] },
   { id: 'ans', kind: 'op', ...f('Ans', 'Ans', 'Last result') },
-  { id: 'div', kind: 'op', ...f('÷', '÷', 'Divide (/)'), keys: ['/'] },
+  { id: 'div', kind: 'op', ...f('÷', '÷', 'Divide (/ — type // for a fraction)'), keys: ['/'] },
 
   { id: 'd7', kind: 'num', ...f('7', '7', '7'), keys: ['7'] },
   { id: 'd8', kind: 'num', ...f('8', '8', '8'), keys: ['8'] },

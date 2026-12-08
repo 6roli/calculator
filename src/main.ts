@@ -1,6 +1,7 @@
 import '@fontsource-variable/inter';
 import './style.css';
-import { CalcError, closeParens, evaluate, type AngleMode, type EvalContext } from './engine.ts';
+import { CalcError, evaluate, type AngleMode, type EvalContext } from './engine.ts';
+import { MathEditor, renderStatic } from './editor.ts';
 import { formatNumber, groupThousands } from './format.ts';
 import { ALL_KEYS, NUMPAD, SCIENCE, type Action, type Face, type Key } from './keypad.ts';
 import { load, save, type HistoryEntry } from './storage.ts';
@@ -20,7 +21,7 @@ const state = {
   /** Position while browsing history with ↑/↓ (−1 = not browsing). */
   historyCursor: -1,
   /** What the user was typing before browsing history, restored with ↓. */
-  draft: '',
+  draft: undefined as unknown,
 };
 
 const persist = () =>
@@ -31,7 +32,7 @@ const ctx = (): EvalContext => ({ angle: state.angle, ans: state.ans, memory: st
 // ── Elements ───────────────────────────────────────────────────────────────
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const input = $<HTMLInputElement>('expr');
+const display = $('expr');
 const previous = $('previous');
 const preview = $<HTMLOutputElement>('preview');
 const angleBadge = $<HTMLButtonElement>('angle-badge');
@@ -41,6 +42,14 @@ const memBadge = $('mem-badge');
 const historyList = $<HTMLOListElement>('history-list');
 const historyEmpty = $('history-empty');
 const help = $<HTMLDialogElement>('help');
+
+const editor = new MathEditor(display);
+editor.onChange = () => {
+  clearError();
+  onEdit();
+};
+// Clicking inside the result to place the cursor means "edit it", not "start over".
+display.addEventListener('pointerdown', () => { state.justEvaluated = false; });
 
 const buttons = new Map<string, HTMLButtonElement>();
 
@@ -52,7 +61,7 @@ function renderPad(container: HTMLElement, keys: Key[]): void {
     btn.type = 'button';
     btn.className = `key ${key.kind}${key.wide ? ' wide' : ''}`;
     btn.dataset.id = key.id;
-    // Keep the cursor in the display: buttons never take the focus away from it.
+    // Keep the keyboard focus on the display: buttons never take it.
     btn.addEventListener('pointerdown', (e) => e.preventDefault());
     btn.addEventListener('click', () => press(key));
     buttons.set(key.id, btn);
@@ -94,7 +103,7 @@ function press(key: Key): void {
     // Like a real calculator, 2nd and hyp apply to one key press.
     if (f !== key) { state.second = false; state.hyp = false; refreshFaces(); }
   }
-  input.focus();
+  display.focus();
 }
 
 function run(action: Action): void {
@@ -112,74 +121,55 @@ function run(action: Action): void {
   }
 }
 
-// ── Editing the expression ─────────────────────────────────────────────────
+// ── Editing ────────────────────────────────────────────────────────────────
 
-/** Text that continues the previous result instead of replacing it. */
-const CONTINUES = /^(\s*mod\s|[+−×÷^!%)E,])/;
+/** Input that continues the previous result instead of replacing it (operators, exponents, fraction). */
+const CONTINUES = /^(\s*mod\s|[+−×÷!%)E,]|\^\{|\\frac)/;
+/** Input that, on an empty display, works on the last result: "×2" means "Ans×2". */
+const USES_ANS = /^(\s*mod\s|[+×÷!%]|\^\{)/;
 
-function insert(text: string): void {
-  clearError();
-  if (state.justEvaluated) {
-    state.justEvaluated = false;
-    if (!CONTINUES.test(text)) input.value = '';
-    input.setSelectionRange(input.value.length, input.value.length);
-  }
-  // An operator on an empty display works on the last result: "× 2" means "Ans × 2".
-  if (input.value === '' && /^(\s*mod\s|[+×÷^!%])/.test(text)) text = `Ans${text}`;
-
-  const start = input.selectionStart ?? input.value.length;
-  const end = input.selectionEnd ?? start;
-  input.setRangeText(text, start, end, 'end');
-  revealCursor();
-  onEdit();
+/** Inserts a keypad template (see editor.ts) at the cursor. */
+function insert(template: string): void {
+  startTyping(CONTINUES.test(template));
+  if (editor.isEmpty() && USES_ANS.test(template)) editor.typeText('Ans');
+  editor.insertTemplate(template);
 }
 
-/** Deletes the selection, or the character / whole function name before the cursor. */
+/** After "=", the next input either clears the result or continues from it. */
+function startTyping(continues: boolean): void {
+  clearError();
+  if (!state.justEvaluated) return;
+  state.justEvaluated = false;
+  if (continues) editor.end();
+  else editor.clear();
+}
+
+/** "/" types ÷, and "//" turns it into a fraction. */
+function slash(): void {
+  if (state.justEvaluated) return insert('÷');
+  clearError();
+  editor.slash();
+}
+
 function backspace(): void {
   clearError();
   state.justEvaluated = false;
-  const start = input.selectionStart ?? input.value.length;
-  const end = input.selectionEnd ?? start;
-  if (start !== end) {
-    input.setRangeText('', start, end, 'end');
-  } else if (start > 0) {
-    const before = input.value.slice(0, start);
-    // "sin(" or " mod " or "Ans" go in one step.
-    const token = /(?:[a-zA-Z][a-zA-Z0-9]*\($| mod $|Ans$)/.exec(before);
-    const from = token ? start - token[0].length : start - 1;
-    input.setRangeText('', from, start, 'end');
-  }
-  revealCursor();
-  onEdit();
+  editor.backspace();
 }
 
 function clearAll(): void {
-  input.value = '';
-  previous.textContent = '';
+  editor.clear();
+  previous.replaceChildren();
   state.justEvaluated = false;
   state.historyCursor = -1;
   clearError();
   onEdit();
 }
 
-function revealCursor(): void {
-  if (input.selectionEnd === input.value.length) input.scrollLeft = input.scrollWidth;
-}
-
-/** Plain ASCII typed or pasted is shown with proper symbols. Same length, so the cursor stays put. */
-function normalize(): void {
-  const fixed = input.value.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−');
-  if (fixed !== input.value) {
-    const pos = input.selectionStart;
-    input.value = fixed;
-    input.setSelectionRange(pos, pos);
-  }
-}
-
-/** Live result under the expression, shown only when the expression is valid. */
+/** Live result under the formula, shown only when it is complete and valid. */
 function onEdit(): void {
-  const text = input.value.trim();
   preview.textContent = '';
+  const text = editor.toLooseText().trim();
   if (!text || state.justEvaluated || /^[−]?[\d.]+(E[−+]?\d+)?$/.test(text)) return;
   try {
     preview.textContent = `= ${groupThousands(formatNumber(evaluate(text, ctx())))}`;
@@ -189,37 +179,39 @@ function onEdit(): void {
 }
 
 function clearError(): void {
-  input.classList.remove('error');
+  display.classList.remove('error');
   previous.classList.remove('error');
 }
 
 function showError(message: string): void {
   previous.textContent = message;
   previous.classList.add('error');
-  input.classList.remove('error');
-  void input.offsetWidth; // restart the shake animation
-  input.classList.add('error');
+  display.classList.remove('error');
+  void display.offsetWidth; // restart the shake animation
+  display.classList.add('error');
 }
 
 // ── Calculating ────────────────────────────────────────────────────────────
 
 function calculate(): void {
-  // Store "sin(30)", not "sin(30": the brackets the user left open are closed for them.
-  const expr = closeParens(input.value.trim());
-  if (!expr || state.justEvaluated) return;
+  if (editor.isEmpty() || state.justEvaluated) return;
   try {
+    // Close the brackets the user left open, so history shows "sin(30)", not "sin(30".
+    editor.closeOpenParens();
+    const expr = editor.toText();
     const value = evaluate(expr, ctx());
     const result = formatNumber(value);
+    const doc = editor.serialize();
     state.ans = value;
-    state.history.unshift({ expr, result, value });
+    state.history.unshift({ expr, result, value, doc });
     state.history.length = Math.min(state.history.length, 100);
     state.historyCursor = -1;
     persist();
 
-    previous.textContent = `${expr} =`;
+    previous.replaceChildren(renderStatic(doc, expr), ' =');
     previous.classList.remove('error');
-    input.value = result;
-    input.setSelectionRange(result.length, result.length);
+    editor.clear();
+    editor.typeText(result);
     preview.textContent = '';
     state.justEvaluated = true;
     renderHistory();
@@ -228,12 +220,11 @@ function calculate(): void {
   }
 }
 
-/** M+ / M−: adds the current expression's value (or the last result) to memory. */
+/** M+ / M−: adds the current formula's value (or the last result) to memory. */
 function addToMemory(sign: 1 | -1): void {
   let value = state.ans;
-  const expr = input.value.trim();
-  if (expr) {
-    try { value = evaluate(expr, ctx()); }
+  if (!editor.isEmpty()) {
+    try { value = evaluate(editor.toText(), ctx()); }
     catch (err) { return showError(err instanceof CalcError ? err.message : 'Error'); }
   }
   state.memory += sign * value;
@@ -261,44 +252,41 @@ function historyItem(h: HistoryEntry, index: number): HTMLLIElement {
   const expr = document.createElement('button');
   expr.type = 'button';
   expr.className = 'h-expr';
-  expr.textContent = h.expr;
-  expr.title = 'Edit this expression';
-  expr.addEventListener('click', () => loadExpression(h.expr, index));
+  expr.append(renderStatic(h.doc, h.expr));
+  expr.title = 'Edit this formula';
+  expr.addEventListener('click', () => loadEntry(h, index));
 
   const result = document.createElement('button');
   result.type = 'button';
   result.className = 'h-result';
   result.textContent = `= ${groupThousands(h.result)}`;
   result.title = 'Insert this result';
-  result.addEventListener('click', () => { insert(h.result); input.focus(); });
+  result.addEventListener('click', () => { insert(h.result); display.focus(); });
 
   li.append(expr, result);
   return li;
 }
 
-function loadExpression(expr: string, index = -1): void {
+function loadEntry(h: { doc?: unknown; expr: string }, index = -1): void {
   clearError();
-  input.value = expr;
-  input.setSelectionRange(expr.length, expr.length);
   state.justEvaluated = false;
+  editor.load(h.doc, h.expr);
   state.historyCursor = index;
-  revealCursor();
-  onEdit();
-  input.focus();
+  display.focus();
 }
 
-/** ↑ / ↓ walk through previous expressions, like a terminal. */
+/** ↑ / ↓ walk through previous formulas, like a terminal (when not inside a fraction). */
 function browseHistory(step: 1 | -1): void {
   if (state.history.length === 0) return;
-  if (state.historyCursor === -1) state.draft = state.justEvaluated ? '' : input.value;
+  if (state.historyCursor === -1) state.draft = state.justEvaluated ? [] : editor.serialize();
   const next = state.historyCursor + step;
   if (next < 0) {
+    loadEntry({ doc: state.draft, expr: '' });
     state.historyCursor = -1;
-    loadExpression(state.draft);
     return;
   }
   if (next >= state.history.length) return;
-  loadExpression(state.history[next]!.expr, next);
+  loadEntry(state.history[next]!, next);
 }
 
 // ── Keyboard ───────────────────────────────────────────────────────────────
@@ -316,68 +304,118 @@ function flash(id: string | undefined): void {
 /** Characters the display accepts from the keyboard. */
 const TYPABLE = /^[0-9a-zA-Z.,+\-*/^!%()π√ ]$/;
 
+/**
+ * On Spanish, French, German and US-International layouts "^" is a dead key: the first
+ * press only waits for a vowel (â, ê…), so the browser reports "Dead" instead of "^".
+ * We treat those dead keys as "^" straight away. The keys listed are where "^" lives.
+ */
+const CARET_DEAD_KEYS = new Set(['BracketLeft', 'Backquote', 'Digit6', 'Equal', 'Backslash']);
+/** Time of the last dead "^", to ignore the composed "^" some systems send with the very next key. */
+let lastDeadCaret = 0;
+
 document.addEventListener('keydown', (e) => {
   if (help.open) return;
-  if (e.ctrlKey || e.metaKey) return; // keep copy, paste, select all…
+  if (e.ctrlKey || e.metaKey) return; // keep copy, paste…
 
   if (e.altKey) {
     if (e.key.toLowerCase() === 'r') { e.preventDefault(); toggleAngle(); flash('angle'); }
     return;
   }
 
-  // Leave buttons and links to their own Enter / Space handling.
+  // Leave buttons (history entries, badges) to their own Enter / Space handling.
   const onControl = e.target instanceof HTMLButtonElement;
+
+  const afterDead = Date.now() - lastDeadCaret < 800;
+  lastDeadCaret = 0;
+  if (e.key === 'Dead' && CARET_DEAD_KEYS.has(e.code)) {
+    e.preventDefault();
+    lastDeadCaret = Date.now();
+    flash('pow');
+    insert('^{}');
+    return;
+  }
+  if (e.key === '^' && afterDead) {
+    e.preventDefault(); // the same "^", delivered again once composed
+    return;
+  }
 
   switch (e.key) {
     case 'Enter':
       if (onControl) return;
-      e.preventDefault(); flash('eq'); calculate(); input.focus(); return;
+      e.preventDefault(); flash('eq'); calculate(); display.focus(); return;
     case '=':
-      e.preventDefault(); flash('eq'); calculate(); input.focus(); return;
+      e.preventDefault(); flash('eq'); calculate(); display.focus(); return;
     case 'Escape':
-      e.preventDefault(); flash('clear'); clearAll(); input.focus(); return;
+      e.preventDefault(); flash('clear'); clearAll(); display.focus(); return;
     case 'Backspace':
-      e.preventDefault(); flash('back'); backspace(); input.focus(); return;
+      e.preventDefault(); flash('back'); backspace(); display.focus(); return;
+    case 'Delete':
+      e.preventDefault(); state.justEvaluated = false; editor.deleteForward(); return;
+    case 'ArrowLeft':
+      e.preventDefault(); state.justEvaluated = false; editor.left(); return;
+    case 'ArrowRight':
+      e.preventDefault(); state.justEvaluated = false; editor.right(); return;
     case 'ArrowUp':
-      e.preventDefault(); browseHistory(1); return;
-    case 'ArrowDown':
-      e.preventDefault(); browseHistory(-1); return;
+    case 'ArrowDown': {
+      e.preventDefault();
+      const dir = e.key === 'ArrowUp' ? 'up' : 'down';
+      if (!editor.vertical(dir)) browseHistory(dir === 'up' ? 1 : -1);
+      return;
+    }
+    case 'Home':
+      e.preventDefault(); editor.home(); return;
+    case 'End':
+      e.preventDefault(); editor.end(); return;
+    case 'Tab':
+      // Tab leaves the current box (exponent, numerator…); at the top level it moves focus as usual.
+      if (!onControl && editor.exitSlot()) e.preventDefault();
+      return;
     case '?':
       e.preventDefault(); help.showModal(); return;
+    case '/':
+      e.preventDefault(); flash('div'); slash(); display.focus(); return;
+    case '^':
+      e.preventDefault(); flash('pow'); insert('^{}'); display.focus(); return;
   }
 
   if (e.key.length === 1 && TYPABLE.test(e.key)) {
     if (e.key === ' ' && onControl) return;
     e.preventDefault();
     flash(keyToButton.get(e.key));
-    input.focus();
-    insert(e.key.replace('*', '×').replace('/', '÷').replace('-', '−'));
+    display.focus();
+    insert(e.key.replace('*', '×').replace('-', '−'));
   }
 });
 
-// Paste and other native edits (drag & drop, IME) still go through the input event.
-input.addEventListener('input', () => {
-  state.justEvaluated = false;
-  normalize();
-  clearError();
-  onEdit();
+// Copy gives plain text that the calculator (or a spreadsheet) can read back.
+document.addEventListener('copy', (e) => {
+  if (document.activeElement !== display || editor.isEmpty()) return;
+  e.preventDefault();
+  e.clipboardData?.setData('text/plain', editor.toLooseText());
 });
-// Clicking inside the result to place the cursor means "edit it", not "start over".
-input.addEventListener('pointerup', () => { state.justEvaluated = false; });
+// Paste types the text in: "^" becomes an exponent, "//" a fraction.
+document.addEventListener('paste', (e) => {
+  if (help.open) return;
+  const text = e.clipboardData?.getData('text/plain');
+  if (!text) return;
+  e.preventDefault();
+  startTyping(false);
+  editor.typeText(text);
+});
 
 // ── Other controls ─────────────────────────────────────────────────────────
 
-angleBadge.addEventListener('click', () => { toggleAngle(); input.focus(); });
+angleBadge.addEventListener('click', () => { toggleAngle(); display.focus(); });
 $('history-clear').addEventListener('click', () => {
   state.history = [];
   state.historyCursor = -1;
   persist();
   renderHistory();
-  input.focus();
+  display.focus();
 });
 $('help-open').addEventListener('click', () => help.showModal());
 $('help-close').addEventListener('click', () => help.close());
-help.addEventListener('close', () => input.focus());
+help.addEventListener('close', () => display.focus());
 
 // ── Start ──────────────────────────────────────────────────────────────────
 
@@ -385,4 +423,4 @@ renderPad($('science'), SCIENCE);
 renderPad($('numpad'), NUMPAD);
 refreshFaces();
 renderHistory();
-input.focus();
+display.focus();

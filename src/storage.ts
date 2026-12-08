@@ -6,6 +6,8 @@ export interface HistoryEntry {
   expr: string;
   result: string;
   value: number;
+  /** The formula as a tree (fractions, exponents…), see editor.ts. Older entries have only `expr`. */
+  doc?: unknown;
 }
 
 export interface Saved {

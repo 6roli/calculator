@@ -27,18 +27,8 @@
 
         <div class="display">
           <div class="previous" id="previous" aria-live="polite"></div>
-          <label class="sr-only" for="expr">Expression</label>
-          <input
-            id="expr"
-            class="expr"
-            type="text"
-            inputmode="none"
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck="false"
-            placeholder="0"
-          />
-          <output class="preview" id="preview" for="expr" aria-live="polite"></output>
+          <div id="expr" class="expr" role="textbox" tabindex="0" aria-label="Formula"></div>
+          <output class="preview" id="preview" aria-live="polite"></output>
         </div>
 
         <div class="pads">
@@ -52,29 +42,32 @@
           <h2 id="history-title">History</h2>
           <button type="button" class="link" id="history-clear">Clear</button>
         </div>
-        <p class="history-empty" id="history-empty">Your calculations appear here. Click an expression to edit it again, or a result to use it.</p>
+        <p class="history-empty" id="history-empty">Your calculations appear here. Click a formula to edit it again, or a result to use it.</p>
         <ol class="history-list" id="history-list"></ol>
       </aside>
     </main>
 
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">Keyboard</h2>
-      <p>Type expressions as you would write them. The cursor moves with the arrow keys.</p>
+      <p>Type formulas as you would write them on paper. Fractions, exponents and roots are drawn as they look.</p>
       <table>
         <tbody>
           <tr><td><kbd>0</kbd>–<kbd>9</kbd> <kbd>.</kbd></td><td>Numbers</td></tr>
-          <tr><td><kbd>+</kbd> <kbd>-</kbd> <kbd>*</kbd> <kbd>/</kbd> <kbd>^</kbd></td><td>Add, subtract, multiply, divide, power</td></tr>
+          <tr><td><kbd>+</kbd> <kbd>-</kbd> <kbd>*</kbd> <kbd>/</kbd></td><td>Add, subtract, multiply, divide</td></tr>
+          <tr><td><kbd>/</kbd><kbd>/</kbd></td><td><b>Fraction.</b> The number before the cursor becomes the numerator: <code>1//2</code> → ½</td></tr>
+          <tr><td><kbd>^</kbd></td><td><b>Exponent:</b> the cursor goes up. A plain number exponent ends by itself when you type <code>+ − × ÷</code></td></tr>
+          <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>Tab</kbd></td><td>Move through the formula · Tab jumps out of the current box</td></tr>
+          <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Numerator ↔ denominator · outside a fraction: previous calculations</td></tr>
           <tr><td><kbd>(</kbd> <kbd>)</kbd> <kbd>,</kbd></td><td>Brackets, separate values</td></tr>
           <tr><td><kbd>!</kbd> <kbd>%</kbd></td><td>Factorial, percent</td></tr>
           <tr><td><kbd>Enter</kbd> or <kbd>=</kbd></td><td>Calculate</td></tr>
-          <tr><td><kbd>Backspace</kbd> / <kbd>Esc</kbd></td><td>Delete / clear all</td></tr>
-          <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous calculations</td></tr>
+          <tr><td><kbd>Backspace</kbd> / <kbd>Esc</kbd></td><td>Delete / clear all · Backspace at the start of a numerator turns the fraction back into ÷</td></tr>
           <tr><td><kbd>Alt</kbd>+<kbd>R</kbd></td><td>Degrees ↔ radians</td></tr>
           <tr><td>letters</td><td><code>sin cos tan asin acos atan sinh … ln log log2 exp sqrt cbrt root abs floor ceil round nCr nPr gcd lcm min max mod</code></td></tr>
           <tr><td>names</td><td><code>pi e Ans M</code> · <code>E</code> for ×10ⁿ (<code>1.5E3</code>)</td></tr>
         </tbody>
       </table>
-      <p class="hint">Implicit multiplication works: <code>2π</code>, <code>3(4+1)</code>, <code>2sin(30)</code>. Missing closing brackets are added for you.</p>
+      <p class="hint">Implicit multiplication works: <code>2π</code>, <code>3(4+1)</code>, <code>2sin(30)</code>. Missing closing brackets are added for you. Copy (<kbd>Ctrl</kbd>+<kbd>C</kbd>) gives the formula as plain text; paste reads <code>^</code> and <code>//</code> too.</p>
       <button type="button" class="pill" id="help-close">Close</button>
     </dialog>
   </body>

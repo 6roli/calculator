@@ -1,7 +1,8 @@
 # Calculator
 
 A scientific calculator that runs in the browser. Use it with the on-screen keypad or type on the keyboard;
-the result appears live as you type.
+the result appears live as you type. Formulas are drawn as on paper — **real fractions, raised exponents and
+root signs** — so long formulas stay readable.
 
 - **Arithmetic** with proper precedence, brackets, implicit multiplication (`2π`, `3(4+1)`, `2sin(30)`)
 - **Trigonometry** in degrees or radians, inverse and hyperbolic functions (exact at right angles: `sin(180) = 0`)
@@ -17,21 +18,31 @@ the result appears live as you type.
 | Key | Does |
 |---|---|
 | `0`–`9` `.` | Numbers |
-| `+` `-` `*` `/` `^` | Operators (shown as `+ − × ÷ ^`) |
+| `+` `-` `*` `/` | Operators (shown as `+ − × ÷`) |
+| `//` | **Fraction**: the number (or bracket group, or function call) before the cursor becomes the numerator: `1//2` → ½ |
+| `^` | **Exponent**: the cursor goes up. Works with the Spanish/French/German dead `^` key on the first press |
+| `←` `→` `Tab` | Move through the formula; `Tab` jumps out of the current box |
+| `↑` `↓` | Numerator ↔ denominator; outside a fraction, previous calculations |
 | `(` `)` `,` | Brackets, separate values |
 | `!` `%` | Factorial, percent |
 | `Enter` or `=` | Calculate |
-| `Backspace` | Delete (a whole `sin(` at once) |
+| `Backspace` | Delete (a whole `sin(` at once; at the start of a numerator it turns the fraction back into `÷`) |
 | `Esc` | Clear all |
-| `↑` `↓` | Browse previous calculations |
 | `Alt`+`R` | Degrees ↔ radians |
 | `?` | Show the shortcuts |
 | letters | Type function names directly: `sqrt(2)`, `nCr(5,2)`, `pi`, `Ans` |
+
+A plain exponent or denominator ends by itself when you type `+ − × ÷`: `x^2+1` → x²+1, `3//4+1` → ¾+1.
+To keep an operator inside, open a bracket: `2^(n+1`, `1//(2+3`.
 
 After `=`, typing an operator continues from the result; typing a number starts a new calculation.
 Missing closing brackets are added automatically. An operator on an empty display uses the last result (`×2` → `Ans×2`).
 
 ## How it works
+
+The display is a small formula editor ([src/editor.ts](src/editor.ts)): the formula is a tree of rows and
+structures (fraction, exponent, root), so the cursor can move into and out of each box. To calculate, the tree is
+turned into flat text — `½` → `((1)/(2))`, `x²` → `x^(2)` — and handed to the engine.
 
 No `eval`: [src/engine.ts](src/engine.ts) is a small hand-written **tokenizer + recursive-descent parser** that
 evaluates while it parses. Precedence, loosest to tightest:
@@ -47,11 +58,13 @@ unary −          so −2^2 = −4
 | File | What it does |
 |---|---|
 | `src/engine.ts` | Tokenizer, parser, functions and constants |
+| `src/editor.ts` | Formula editor: tree, cursor, `//` and `^` shortcuts, drawing, tree → text |
 | `src/format.ts` | Number → display text (12 significant digits, E notation) |
 | `src/keypad.ts` | Every button: label, what it inserts, its 2nd / hyp variants, its keyboard key |
 | `src/main.ts` | UI: display, keypad, keyboard, history, memory |
 | `src/storage.ts` | Saves angle mode, Ans, memory and history in `localStorage` |
 | `tests/engine.test.ts` | Vitest tests for the engine and formatting |
+| `tests/editor.test.ts` | Vitest tests for the formula editor (runs in happy-dom) |
 
 Built with Vite + TypeScript, no framework. Font: Inter (OFL). Nothing is sent anywhere: no server, no tracking.
 

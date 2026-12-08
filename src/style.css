@@ -104,22 +104,68 @@ button.badge:hover { background: color-mix(in srgb, var(--accent) 26%, transpare
 }
 
 .previous {
-  min-height: 1.3em; color: var(--muted); font-size: 0.95rem; text-align: right;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl;
-  unicode-bidi: plaintext;
+  min-height: 1.6em; color: var(--muted); font-size: 1.05rem;
+  display: flex; justify-content: flex-end; align-items: center; gap: 0.3em;
+  white-space: nowrap; overflow: hidden;
 }
-.previous.error { color: var(--danger); direction: ltr; }
+.previous.error { color: var(--danger); }
 
 .expr {
   width: 100%;
-  background: transparent; border: 0; outline: none;
-  color: var(--text); caret-color: var(--accent);
-  font: inherit; font-size: clamp(1.8rem, 5vw, 2.8rem); font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  text-align: right; padding: 4px 0;
+  outline: none; cursor: text;
+  color: var(--text);
+  font-size: clamp(1.8rem, 5vw, 2.8rem); font-weight: 500;
+  text-align: right; padding: 6px 2px;
+  white-space: nowrap; overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: thin;
+  min-height: 1.6em;
 }
-.expr::placeholder { color: rgba(255, 255, 255, 0.25); }
 .expr.error { color: var(--danger); animation: shake 0.3s; }
+
+/* ── Formula drawing (editor.ts) ────────────────────── */
+
+.row { display: inline; }
+.math, .expr .row { font-variant-numeric: tabular-nums; }
+.ch { display: inline-block; }
+.ch.space { width: 0.25em; }
+.placeholder { color: rgba(255, 255, 255, 0.25); }
+
+.frac {
+  display: inline-flex; flex-direction: column; align-items: stretch;
+  vertical-align: middle; margin: 0 0.12em; font-size: 0.82em; text-align: center;
+}
+.frac > .row { display: block; padding: 0 0.18em; }
+.frac > .num { border-bottom: 0.07em solid currentColor; padding-bottom: 0.06em; }
+.frac > .den { padding-top: 0.06em; }
+
+.sup { display: inline-block; font-size: 0.62em; vertical-align: 0.85em; margin-left: 0.04em; }
+.sup.tall { vertical-align: 1.5em; }
+
+.root { display: inline-flex; align-items: stretch; vertical-align: middle; }
+.root-index { font-size: 0.5em; align-self: flex-start; margin-right: -0.35em; position: relative; top: 0.1em; }
+.root-sign { width: 0.55em; height: auto; flex: none; overflow: visible; }
+.root-sign path { fill: none; stroke: currentColor; stroke-width: 0.07em; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.root > .root-body { display: inline-block; border-top: 0.07em solid currentColor; padding: 0.08em 0.12em 0 0.06em; }
+
+.slot {
+  display: inline-block; min-width: 0.6em; height: 0.85em; vertical-align: -0.05em;
+  border: 1.5px dashed color-mix(in srgb, var(--muted) 70%, transparent); border-radius: 4px;
+  position: relative;
+}
+
+.caret {
+  display: inline-block; width: 2px; height: 1em; margin: 0 -1px;
+  vertical-align: -0.12em; background: var(--accent);
+  animation: blink 1.05s steps(1) infinite;
+}
+.slot > .caret { position: absolute; left: 2px; top: 0; height: 100%; margin: 0; }
+.expr:not(:focus) .caret { animation: none; opacity: 0.35; }
+.expr:focus .slot { border-color: var(--accent); }
+@keyframes blink { 50% { opacity: 0; } }
+
+.mini-frac { display: inline-flex; flex-direction: column; align-items: center; line-height: 1; font-size: 0.72em; vertical-align: middle; }
+.mini-frac > span:first-child { border-bottom: 2px solid currentColor; padding: 0 2px 1px; }
+.mini-frac > span:last-child { padding-top: 1px; }
 
 .preview {
   min-height: 1.4em; text-align: right; color: var(--accent-text);
@@ -190,7 +236,7 @@ button.badge:hover { background: color-mix(in srgb, var(--accent) 26%, transpare
   font: inherit; background: none; border: 0; padding: 2px 4px; cursor: pointer;
   border-radius: 6px; text-align: right; max-width: 100%; overflow-wrap: anywhere;
 }
-.h-expr { color: var(--muted); font-size: 0.88rem; }
+.h-expr { color: var(--muted); font-size: 1rem; }
 .h-result { color: var(--text); font-size: 1.05rem; font-weight: 550; font-variant-numeric: tabular-nums; }
 .h-expr:hover, .h-result:hover { color: var(--accent-text); background: var(--accent-soft); }
 
