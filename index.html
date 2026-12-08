@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="A scientific calculator for the browser: trigonometry, logarithms, powers, roots, factorials, combinatorics, memory and history. Use it with the mouse or the keyboard." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Calculator — scientific calculator</title>
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <div class="glow" aria-hidden="true"></div>
+
+    <main class="app">
+      <section class="calc" aria-label="Calculator">
+        <header class="status">
+          <span class="brand">Calculator</span>
+          <span class="badges">
+            <button type="button" class="badge" id="angle-badge" title="Switch degrees / radians (Alt+R)">DEG</button>
+            <span class="badge flag" id="second-badge" hidden>2nd</span>
+            <span class="badge flag" id="hyp-badge" hidden>hyp</span>
+            <span class="badge flag" id="mem-badge" hidden title="Memory holds a value">M</span>
+            <button type="button" class="badge ghost" id="help-open" title="Keyboard shortcuts (?)" aria-haspopup="dialog">⌨ Keys</button>
+          </span>
+        </header>
+
+        <div class="display">
+          <div class="previous" id="previous" aria-live="polite"></div>
+          <label class="sr-only" for="expr">Expression</label>
+          <input
+            id="expr"
+            class="expr"
+            type="text"
+            inputmode="none"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            placeholder="0"
+          />
+          <output class="preview" id="preview" for="expr" aria-live="polite"></output>
+        </div>
+
+        <div class="pads">
+          <div class="pad science" id="science"></div>
+          <div class="pad numpad" id="numpad"></div>
+        </div>
+      </section>
+
+      <aside class="history" aria-labelledby="history-title">
+        <div class="history-head">
+          <h2 id="history-title">History</h2>
+          <button type="button" class="link" id="history-clear">Clear</button>
+        </div>
+        <p class="history-empty" id="history-empty">Your calculations appear here. Click an expression to edit it again, or a result to use it.</p>
+        <ol class="history-list" id="history-list"></ol>
+      </aside>
+    </main>
+
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">Keyboard</h2>
+      <p>Type expressions as you would write them. The cursor moves with the arrow keys.</p>
+      <table>
+        <tbody>
+          <tr><td><kbd>0</kbd>–<kbd>9</kbd> <kbd>.</kbd></td><td>Numbers</td></tr>
+          <tr><td><kbd>+</kbd> <kbd>-</kbd> <kbd>*</kbd> <kbd>/</kbd> <kbd>^</kbd></td><td>Add, subtract, multiply, divide, power</td></tr>
+          <tr><td><kbd>(</kbd> <kbd>)</kbd> <kbd>,</kbd></td><td>Brackets, separate values</td></tr>
+          <tr><td><kbd>!</kbd> <kbd>%</kbd></td><td>Factorial, percent</td></tr>
+          <tr><td><kbd>Enter</kbd> or <kbd>=</kbd></td><td>Calculate</td></tr>
+          <tr><td><kbd>Backspace</kbd> / <kbd>Esc</kbd></td><td>Delete / clear all</td></tr>
+          <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Previous calculations</td></tr>
+          <tr><td><kbd>Alt</kbd>+<kbd>R</kbd></td><td>Degrees ↔ radians</td></tr>
+          <tr><td>letters</td><td><code>sin cos tan asin acos atan sinh … ln log log2 exp sqrt cbrt root abs floor ceil round nCr nPr gcd lcm min max mod</code></td></tr>
+          <tr><td>names</td><td><code>pi e Ans M</code> · <code>E</code> for ×10ⁿ (<code>1.5E3</code>)</td></tr>
+        </tbody>
+      </table>
+      <p class="hint">Implicit multiplication works: <code>2π</code>, <code>3(4+1)</code>, <code>2sin(30)</code>. Missing closing brackets are added for you.</p>
+      <button type="button" class="pill" id="help-close">Close</button>
+    </dialog>
+  </body>
+</html>

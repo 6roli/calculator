@@ -1,0 +1,18 @@
+// Cloudflare deployment settings. The app is purely static: Cloudflare only
+// serves the files in dist/ (no Worker code, no server). Static requests are free.
+{
+  "$schema": "https://unpkg.com/wrangler@4.147.0/config-schema.json",
+  // Must match the Worker name in the Cloudflare dashboard.
+  "name": "calculator",
+  "compatibility_date": "2026-12-08",
+  // Wrangler runs this before every deploy, so dist/ exists even if the Cloudflare
+  // dashboard's "Build command" is left empty.
+  "build": { "command": "npm run build" },
+  "assets": {
+    "directory": "./dist",
+    // A single-page app: any unknown address shows the calculator.
+    "not_found_handling": "single-page-application"
+  },
+  // Preview URLs for non-production branches and pull requests.
+  "previews": {}
+}
