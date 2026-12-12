@@ -80,6 +80,10 @@ npm run build      # typecheck + tests + production build in dist/
 npm run preview    # serve dist/ at http://localhost:4176
 ```
 
+### Keyboard shortcut (Windows)
+
+`scripts/open-app.ps1` starts `vite preview` on port 4176 in the background (only if it is not already running; builds first if `dist/` is missing) and opens the calculator as its own Edge app window. A desktop shortcut `Calculadora.lnk` runs it with the hotkey **Ctrl + Alt + C**. After changing the code, run `npm run build` so the shortcut shows the new version.
+
 ## Deploy
 
 Static site on Cloudflare Workers (static assets, free). [wrangler.jsonc](wrangler.jsonc) runs `npm run build`
