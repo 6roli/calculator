@@ -35,10 +35,10 @@ const f = (label: string, insert: string, title: string): Face => ({ label, inse
 
 /** Scientific block: 5 columns. */
 export const SCIENCE: Key[] = [
-  { id: 'second', kind: 'ctl', label: '2nd', action: 'second', title: 'Second functions (inverse trig, cube, nth root, powers of 2)' },
+  { id: 'second', kind: 'ctl', label: '2nd', action: 'second', title: 'Second functions (inverse trig, cube, nth root, powers of 2, x and = for equations)' },
   { id: 'hyp', kind: 'ctl', label: 'hyp', action: 'hyp', title: 'Hyperbolic functions' },
-  { id: 'pi', kind: 'fn', ...f('π', 'π', 'Pi (type pi)') },
-  { id: 'e', kind: 'fn', ...f('e', 'e', 'Euler’s number (type e)') },
+  { id: 'pi', kind: 'fn', ...f('π', 'π', 'Pi (type pi)'), alt: f('<i>x</i>', 'x', 'The unknown x, for equations: x·0,5 + 4 = 5') },
+  { id: 'e', kind: 'fn', ...f('e', 'e', 'Euler’s number (type e)'), alt: f('=', '=', 'Equals sign of an equation (then press = or Enter to solve)') },
   { id: 'exp10', kind: 'fn', ...f('EXP', 'E', 'Times ten to the power (type E): 1.5E3 = 1500'), keys: ['E'] },
 
   { id: 'sin', kind: 'fn', ...f('sin', 'sin(', 'Sine'), alt: f('sin<sup>−1</sup>', 'asin(', 'Arcsine'),
@@ -98,7 +98,7 @@ export const NUMPAD: Key[] = [
 
   { id: 'd0', kind: 'num', ...f('0', '0', '0'), keys: ['0'], wide: true },
   { id: 'dot', kind: 'num', ...f('.', '.', 'Decimal point'), keys: ['.'] },
-  { id: 'eq', kind: 'eq', label: '=', action: 'evaluate', title: 'Calculate (Enter or =)', keys: ['Enter', '='] },
+  { id: 'eq', kind: 'eq', label: '=', action: 'evaluate', title: 'Calculate, or solve an equation in x (Enter or =)', keys: ['Enter', '='] },
 ];
 
 export const ALL_KEYS = [...SCIENCE, ...NUMPAD];

@@ -9,6 +9,9 @@ root signs** — so long formulas stay readable.
 - **Logs and powers:** `ln`, `log` (base 10 or any base with `log(x, b)`), `log2`, `exp`, `x²`, `xʸ`, `√`, `∛`, `root(x, n)`
 - **Factorial** (also non-integers, via the gamma function), **percent**, `mod`, `abs`, `floor`, `ceil`, `round`
 - **Combinatorics:** `nCr`, `nPr`, `gcd`, `lcm`, `min`, `max`
+- **Equations in x:** type `x*0,5 + 8*0,5 = 5` and press Enter → `x = 2`. Linear equations are solved exactly;
+  any other (`x^2 − 5x + 6 = 0`, `2^x = 1024`, `sin(x) = 0.5`) numerically, listing every real root
+- **Decimal comma:** `0,5` means 0.5, except inside `log( )`, `max( )`… where the comma separates values
 - **Ans**, **memory** (MC / MR / M+ / M−), and a **history** you can click to reuse — kept in the browser between visits
 - Scientific notation in and out (`1.5E3`), at most 12 significant digits shown, so `0.1+0.2` shows `0.3`
 - Clear error messages (`Cannot divide by zero`, `Logarithm of a number ≤ 0`…) instead of `NaN`
@@ -25,7 +28,8 @@ root signs** — so long formulas stay readable.
 | `↑` `↓` | Numerator ↔ denominator; outside a fraction, previous calculations |
 | `(` `)` `,` | Brackets, separate values |
 | `!` `%` | Factorial, percent |
-| `Enter` or `=` | Calculate |
+| `Enter` or `=` | Calculate · in an equation, solve for x |
+| `x` then `=` | In a formula that has an `x`, `=` types the equals sign of an equation; `Enter` (or a second `=`) solves it |
 | `Backspace` | Delete (a whole `sin(` at once; at the start of a numerator it turns the fraction back into `÷`) |
 | `Esc` | Clear all |
 | `Alt`+`R` | Degrees ↔ radians |
@@ -57,13 +61,15 @@ unary −          so −2^2 = −4
 
 | File | What it does |
 |---|---|
-| `src/engine.ts` | Tokenizer, parser, functions and constants |
+| `src/engine.ts` | Tokenizer, parser, functions and constants (plus the decimal comma) |
+| `src/solve.ts` | Equations in x: exact for linear ones, sampling + bisection for the rest |
 | `src/editor.ts` | Formula editor: tree, cursor, `//` and `^` shortcuts, drawing, tree → text |
 | `src/format.ts` | Number → display text (12 significant digits, E notation) |
 | `src/keypad.ts` | Every button: label, what it inserts, its 2nd / hyp variants, its keyboard key |
 | `src/main.ts` | UI: display, keypad, keyboard, history, memory |
 | `src/storage.ts` | Saves angle mode, Ans, memory and history in `localStorage` |
 | `tests/engine.test.ts` | Vitest tests for the engine and formatting |
+| `tests/solve.test.ts` | Vitest tests for equations and the decimal comma |
 | `tests/editor.test.ts` | Vitest tests for the formula editor (runs in happy-dom) |
 
 Built with Vite + TypeScript, no framework. Font: Inter (OFL). Nothing is sent anywhere: no server, no tracking.

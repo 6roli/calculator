@@ -22,6 +22,8 @@ export interface EvalContext {
   ans: number;
   /** Memory register, used by "M". */
   memory: number;
+  /** Value of the unknown "x", set only while solving an equation (see solve.ts). */
+  x?: number;
 }
 
 /** Thrown for any input the calculator cannot compute. The message is shown to the user. */
@@ -250,6 +252,9 @@ function constant(name: string, ctx: EvalContext): number | undefined {
     case 'e': return Math.E;
     case 'ans': return ctx.ans;
     case 'm': return ctx.memory;
+    case 'x':
+      if (ctx.x === undefined) throw new CalcError('x is the unknown of an equation: x + 2 = 5');
+      return ctx.x;
     default: return undefined;
   }
 }
@@ -404,9 +409,35 @@ export function closeParens(text: string): string {
   return text + ')'.repeat(depth);
 }
 
+/**
+ * Reads a comma between digits as a decimal comma ("0,5" = 0.5), as written in Spanish,
+ * except inside the brackets of a function that takes several values, where it still separates
+ * them: max(0,5) = 5.
+ */
+export function decimalCommas(text: string): string {
+  let out = '';
+  /** One entry per open bracket: true when it belongs to a function that takes several values, like log( or max(. */
+  const brackets: boolean[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (ch === '(') {
+      const name = /([a-zA-Z][a-zA-Z0-9]*)\s*$/.exec(out)?.[1]?.toLowerCase();
+      // Only functions that take several values use the comma as a separator: sqrt(2,25) = 1.5.
+      brackets.push(name !== undefined && (FUNCTIONS[name]?.arity.some((n) => n > 1) ?? false));
+    } else if (ch === ')') {
+      brackets.pop();
+    } else if (ch === ',' && !brackets.at(-1) && /(^|[^\d.])\d+$/.test(out) && /\d/.test(text[i + 1] ?? '')) {
+      out += '.';
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
 /** Calculates the expression. Throws CalcError with a readable message if it cannot. */
 export function evaluate(text: string, ctx: EvalContext): number {
-  const value = new Parser(tokenize(closeParens(text)), ctx).run();
+  const value = new Parser(tokenize(closeParens(decimalCommas(text))), ctx).run();
   if (Number.isNaN(value)) throw new CalcError('Not a real number');
   if (!Number.isFinite(value)) throw new CalcError('Result is too large');
   return value;

@@ -4,6 +4,7 @@ import { CalcError, evaluate, type AngleMode, type EvalContext } from './engine.
 import { MathEditor, renderStatic } from './editor.ts';
 import { formatNumber, groupThousands } from './format.ts';
 import { ALL_KEYS, NUMPAD, SCIENCE, type Action, type Face, type Key } from './keypad.ts';
+import { hasUnknown, isEquation, solve, type Solution } from './solve.ts';
 import { load, save, type HistoryEntry } from './storage.ts';
 
 // ── State ──────────────────────────────────────────────────────────────────
@@ -108,7 +109,7 @@ function press(key: Key): void {
 
 function run(action: Action): void {
   switch (action) {
-    case 'evaluate': return calculate();
+    case 'evaluate': return equalsKey();
     case 'clear': return clearAll();
     case 'backspace': return backspace();
     case 'second': state.second = !state.second; return refreshFaces();
@@ -172,6 +173,11 @@ function onEdit(): void {
   const text = editor.toLooseText().trim();
   if (!text || state.justEvaluated || /^[−]?[\d.]+(E[−+]?\d+)?$/.test(text)) return;
   try {
+    if (isEquation(text)) {
+      const sol = solve(text, ctx());
+      if (sol.kind === 'roots') preview.textContent = `x = ${rootsText(sol, true)}`;
+      return;
+    }
     preview.textContent = `= ${groupThousands(formatNumber(evaluate(text, ctx())))}`;
   } catch {
     /* incomplete or invalid while typing: show nothing */
@@ -181,6 +187,13 @@ function onEdit(): void {
 function clearError(): void {
   display.classList.remove('error');
   previous.classList.remove('error');
+}
+
+/** A message in the line above the formula that is not an error (no red, no shake). */
+function showNote(message: string): void {
+  previous.textContent = message;
+  previous.classList.remove('error');
+  display.classList.remove('error');
 }
 
 function showError(message: string): void {
@@ -193,9 +206,55 @@ function showError(message: string): void {
 
 // ── Calculating ────────────────────────────────────────────────────────────
 
+/** Roots as text: "2", or "−2; 2" when there are several ("; …" if more exist). */
+function rootsText(sol: Extract<Solution, { kind: 'roots' }>, grouped = false): string {
+  const fmt = (r: number) => (grouped ? groupThousands(formatNumber(r)) : formatNumber(r));
+  return sol.roots.map(fmt).join('; ') + (sol.more ? '; …' : '');
+}
+
+/** "=" or Enter on an equation (x … = …): finds x. */
+function solveEquation(): void {
+  const expr = editor.toText();
+  const sol = solve(expr, ctx());
+  if (sol.kind === 'none') return showError('No real solution for x');
+  if (sol.kind === 'all') return showNote('True for every x');
+
+  const result = rootsText(sol);
+  const value = sol.roots[0]!;
+  const doc = editor.serialize();
+  state.ans = value;
+  state.history.unshift({ expr, result, value, doc, eq: true });
+  state.history.length = Math.min(state.history.length, 100);
+  state.historyCursor = -1;
+  persist();
+
+  previous.replaceChildren(renderStatic(doc, expr), '  ⇒  x =');
+  previous.classList.remove('error');
+  editor.clear();
+  editor.typeText(result);
+  preview.textContent = '';
+  state.justEvaluated = true;
+  renderHistory();
+}
+
+/**
+ * The "=" key: in a formula with x and no "=" yet it types "=" (to write an equation),
+ * otherwise it calculates.
+ */
+function equalsKey(): void {
+  const text = editor.toLooseText();
+  if (!state.justEvaluated && hasUnknown(text) && !isEquation(text)) {
+    clearError();
+    editor.typeChar('=');
+    return;
+  }
+  calculate();
+}
+
 function calculate(): void {
   if (editor.isEmpty() || state.justEvaluated) return;
   try {
+    if (isEquation(editor.toText())) return solveEquation();
     // Close the brackets the user left open, so history shows "sin(30)", not "sin(30".
     editor.closeOpenParens();
     const expr = editor.toText();
@@ -259,9 +318,9 @@ function historyItem(h: HistoryEntry, index: number): HTMLLIElement {
   const result = document.createElement('button');
   result.type = 'button';
   result.className = 'h-result';
-  result.textContent = `= ${groupThousands(h.result)}`;
+  result.textContent = h.eq ? `x = ${h.result}` : `= ${groupThousands(h.result)}`;
   result.title = 'Insert this result';
-  result.addEventListener('click', () => { insert(h.result); display.focus(); });
+  result.addEventListener('click', () => { insert(h.eq ? formatNumber(h.value) : h.result); display.focus(); });
 
   li.append(expr, result);
   return li;
@@ -344,7 +403,7 @@ document.addEventListener('keydown', (e) => {
       if (onControl) return;
       e.preventDefault(); flash('eq'); calculate(); display.focus(); return;
     case '=':
-      e.preventDefault(); flash('eq'); calculate(); display.focus(); return;
+      e.preventDefault(); flash('eq'); equalsKey(); display.focus(); return;
     case 'Escape':
       e.preventDefault(); flash('clear'); clearAll(); display.focus(); return;
     case 'Backspace':
