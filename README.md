@@ -1,5 +1,7 @@
 # Calculator
 
+**Live: https://calculator.gabriel-olius.workers.dev** — on a phone, open it and choose *Add to Home screen*.
+
 A scientific calculator that runs in the browser. Use it with the on-screen keypad or type on the keyboard;
 the result appears live as you type. Formulas are drawn as on paper — **real fractions, raised exponents and
 root signs** — so long formulas stay readable.
@@ -94,5 +96,5 @@ npm run preview    # serve dist/ at http://localhost:4176
 
 Static site on Cloudflare Workers (static assets, free). [wrangler.jsonc](wrangler.jsonc) runs `npm run build`
 before each deploy and serves `dist/`; [public/_headers](public/_headers) sets a strict Content-Security-Policy.
-Connect the GitHub repo in the Cloudflare dashboard (*Workers & Pages → Create → Import a repository*) with the
-Worker name `calculator`.
+The GitHub repo is connected in the Cloudflare dashboard (Worker `calculator`, imported 2026-12-13): every push to
+`main` deploys to https://calculator.gabriel-olius.workers.dev, other branches get preview versions.
