@@ -2,7 +2,7 @@ import '@fontsource-variable/inter';
 import './style.css';
 import { CalcError, evaluate, type AngleMode, type EvalContext } from './engine.ts';
 import { MathEditor, renderStatic } from './editor.ts';
-import { formatNumber, groupThousands } from './format.ts';
+import { formatNumber, groupThousands, shiftPoint } from './format.ts';
 import { ALL_KEYS, NUMPAD, SCIENCE, type Action, type Face, type Key } from './keypad.ts';
 import { hasUnknown, isEquation, mainRoot, solutionText, solve } from './solve.ts';
 import { load, save, type HistoryEntry } from './storage.ts';
@@ -45,6 +45,7 @@ const memBadge = $('mem-badge');
 const historyList = $<HTMLOListElement>('history-list');
 const historyEmpty = $('history-empty');
 const help = $<HTMLDialogElement>('help');
+const pointKeys = $('point-keys');
 
 const editor = new MathEditor(display);
 editor.onChange = () => {
@@ -52,7 +53,7 @@ editor.onChange = () => {
   onEdit();
 };
 // Clicking inside the result to place the cursor means "edit it", not "start over".
-display.addEventListener('pointerdown', () => { state.justEvaluated = false; });
+display.addEventListener('pointerdown', () => { setEvaluated(false); });
 
 const buttons = new Map<string, HTMLButtonElement>();
 
@@ -138,11 +139,27 @@ function insert(template: string): void {
   editor.insertTemplate(template);
 }
 
+/** Marks the display as holding a result (or not), and shows the ‹ , › buttons when it is one number. */
+function setEvaluated(evaluated: boolean, isNumber = true): void {
+  state.justEvaluated = evaluated;
+  if (evaluated) state.resultIsNumber = isNumber;
+  pointKeys.hidden = !(evaluated && isNumber);
+}
+
+/** Moves the decimal point of the result three places: 0.0833 ↔ 83.3E−3. Ans does not change. */
+function movePoint(direction: 'left' | 'right'): void {
+  const text = editor.toText();
+  const moved = shiftPoint(text, direction);
+  if (moved === text) return;
+  editor.clear();
+  editor.typeText(moved);
+}
+
 /** After "=", the next input either clears the result or continues from it. */
 function startTyping(continues: boolean): void {
   clearError();
   if (!state.justEvaluated) return;
-  state.justEvaluated = false;
+  setEvaluated(false);
   if (continues && state.resultIsNumber) return editor.end();
   editor.clear();
   if (continues) editor.typeText('Ans');
@@ -157,14 +174,14 @@ function slash(): void {
 
 function backspace(): void {
   clearError();
-  state.justEvaluated = false;
+  setEvaluated(false);
   editor.backspace();
 }
 
 function clearAll(): void {
   editor.clear();
   previous.replaceChildren();
-  state.justEvaluated = false;
+  setEvaluated(false);
   state.historyCursor = -1;
   clearError();
   onEdit();
@@ -231,8 +248,7 @@ function solveEquation(): void {
   // Character by character: typeText would turn the "/" of "π/2" into ÷.
   for (const ch of result) editor.typeChar(ch);
   preview.textContent = sol.period ? 'k = any whole number (0, ±1, ±2…)' : '';
-  state.justEvaluated = true;
-  state.resultIsNumber = result === formatNumber(value);
+  setEvaluated(true, result === formatNumber(value));
   renderHistory();
 }
 
@@ -271,8 +287,7 @@ function calculate(): void {
     editor.clear();
     editor.typeText(result);
     preview.textContent = '';
-    state.justEvaluated = true;
-    state.resultIsNumber = true;
+    setEvaluated(true);
     renderHistory();
   } catch (err) {
     showError(err instanceof CalcError ? err.message : 'Error');
@@ -328,7 +343,7 @@ function historyItem(h: HistoryEntry, index: number): HTMLLIElement {
 
 function loadEntry(h: { doc?: unknown; expr: string }, index = -1): void {
   clearError();
-  state.justEvaluated = false;
+  setEvaluated(false);
   editor.load(h.doc, h.expr);
   state.historyCursor = index;
   display.focus();
@@ -398,6 +413,15 @@ document.addEventListener('keydown', (e) => {
     return;
   }
 
+  // Right after a result, the comma key moves the decimal point (with Shift, to the left).
+  // The numpad comma keeps typing a comma.
+  if (e.code === 'Comma' && state.justEvaluated && state.resultIsNumber) {
+    e.preventDefault();
+    movePoint(e.shiftKey ? 'left' : 'right');
+    display.focus();
+    return;
+  }
+
   switch (e.key) {
     case 'Enter':
       if (onControl) return;
@@ -409,11 +433,11 @@ document.addEventListener('keydown', (e) => {
     case 'Backspace':
       e.preventDefault(); flash('back'); backspace(); display.focus(); return;
     case 'Delete':
-      e.preventDefault(); state.justEvaluated = false; editor.deleteForward(); return;
+      e.preventDefault(); setEvaluated(false); editor.deleteForward(); return;
     case 'ArrowLeft':
-      e.preventDefault(); state.justEvaluated = false; editor.left(); return;
+      e.preventDefault(); setEvaluated(false); editor.left(); return;
     case 'ArrowRight':
-      e.preventDefault(); state.justEvaluated = false; editor.right(); return;
+      e.preventDefault(); setEvaluated(false); editor.right(); return;
     case 'ArrowUp':
     case 'ArrowDown': {
       e.preventDefault();
@@ -465,6 +489,10 @@ document.addEventListener('paste', (e) => {
 // ── Other controls ─────────────────────────────────────────────────────────
 
 angleBadge.addEventListener('click', () => { toggleAngle(); display.focus(); });
+for (const [id, direction] of [['point-left', 'left'], ['point-right', 'right']] as const) {
+  $(id).addEventListener('pointerdown', (e) => e.preventDefault()); // keep the focus on the display
+  $(id).addEventListener('click', () => { movePoint(direction); display.focus(); });
+}
 $('history-clear').addEventListener('click', () => {
   state.history = [];
   state.historyCursor = -1;
