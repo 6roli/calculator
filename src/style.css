@@ -172,6 +172,18 @@ button.badge:hover { background: color-mix(in srgb, var(--accent) 26%, transpare
   font-size: 1.1rem; font-variant-numeric: tabular-nums;
 }
 
+.display { position: relative; }
+/* Move the decimal point of a result (only shown after "="). */
+.point-keys { position: absolute; left: 14px; bottom: 12px; display: flex; gap: 6px; }
+.point-keys[hidden] { display: none; }
+.point-keys button {
+  min-width: 44px; min-height: 32px; padding: 0 10px;
+  border: 1px solid var(--panel-border); border-radius: 999px;
+  background: transparent; color: var(--accent-text);
+  font: inherit; font-size: 1rem; font-weight: 600; cursor: pointer;
+}
+.point-keys button:hover { background: rgb(255 255 255 / 0.06); }
+
 @keyframes shake {
   25% { transform: translateX(-6px); }
   75% { transform: translateX(6px); }

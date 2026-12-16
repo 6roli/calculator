@@ -29,6 +29,10 @@
           <div class="previous" id="previous" aria-live="polite"></div>
           <div id="expr" class="expr" role="textbox" tabindex="0" aria-label="Formula"></div>
           <output class="preview" id="preview" aria-live="polite"></output>
+          <div class="point-keys" id="point-keys" hidden>
+            <button type="button" id="point-left" title="Move the decimal point 3 places left (Shift + ,)" aria-label="Move the decimal point 3 places left">‹ ,</button>
+            <button type="button" id="point-right" title="Move the decimal point 3 places right (,)" aria-label="Move the decimal point 3 places right">, ›</button>
+          </div>
         </div>
 
         <div class="pads">
@@ -61,6 +65,7 @@
           <tr><td><kbd>(</kbd> <kbd>)</kbd> <kbd>,</kbd></td><td>Brackets, separate values</td></tr>
           <tr><td><kbd>!</kbd> <kbd>%</kbd></td><td>Factorial, percent</td></tr>
           <tr><td><kbd>Enter</kbd> or <kbd>=</kbd></td><td>Calculate</td></tr>
+          <tr><td><kbd>,</kbd> · <kbd>Shift</kbd>+<kbd>,</kbd></td><td><b>After a result:</b> move the decimal point 3 places right / left. <code>0.0833</code> → <code>83.3E−3</code></td></tr>
           <tr><td><kbd>x</kbd> … <kbd>=</kbd> … <kbd>Enter</kbd></td><td><b>Equation:</b> <code>x*0,5 + 8*0,5 = 5</code> → x = 2. Repeating solutions are summed up: <code>cos(x) = 0.5</code> → ±60 + 360k, with k any whole number. With an <code>x</code> on screen, <kbd>=</kbd> types the equals sign; <kbd>Enter</kbd> solves. On the keypad: <b>2nd</b> + π gives x, <b>2nd</b> + e gives =</td></tr>
           <tr><td><kbd>Backspace</kbd> / <kbd>Esc</kbd></td><td>Delete / clear all · Backspace at the start of a numerator turns the fraction back into ÷</td></tr>
           <tr><td><kbd>Alt</kbd>+<kbd>R</kbd></td><td>Degrees ↔ radians</td></tr>

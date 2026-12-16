@@ -19,6 +19,8 @@ root signs** — so long formulas stay readable.
   the smallest solution ≥ 0 in full precision
 - **Decimal comma:** `0,5` means 0.5, except inside `log( )`, `max( )`… where the comma separates values
 - **Ans**, **memory** (MC / MR / M+ / M−), and a **history** you can click to reuse — kept in the browser between visits
+- **Move the decimal point** of a result three places at a time, like the ENG key of a pocket calculator:
+  `0.0833333333333` → `83.3333333333E−3` with `,`, and back with `Shift`+`,` (or the `‹ ,` `, ›` buttons)
 - Scientific notation in and out (`1.5E3`), at most 12 significant digits shown, so `0.1+0.2` shows `0.3`
 - Clear error messages (`Cannot divide by zero`, `Logarithm of a number ≤ 0`…) instead of `NaN`
 
@@ -35,6 +37,7 @@ root signs** — so long formulas stay readable.
 | `(` `)` `,` | Brackets, separate values |
 | `!` `%` | Factorial, percent |
 | `Enter` or `=` | Calculate · in an equation, solve for x |
+| `,` / `Shift`+`,` | Right after a result: move its decimal point 3 places right / left (the exponent changes, the value does not) |
 | `x` then `=` | In a formula that has an `x`, `=` types the equals sign of an equation; `Enter` (or a second `=`) solves it |
 | `Backspace` | Delete (a whole `sin(` at once; at the start of a numerator it turns the fraction back into `÷`) |
 | `Esc` | Clear all |
@@ -70,11 +73,12 @@ unary −          so −2^2 = −4
 | `src/engine.ts` | Tokenizer, parser, functions and constants (plus the decimal comma) |
 | `src/solve.ts` | Equations in x: exact for linear ones, general solution for periodic ones, sampling + bisection for the rest; solution → text |
 | `src/editor.ts` | Formula editor: tree, cursor, `//` and `^` shortcuts, drawing, tree → text |
-| `src/format.ts` | Number → display text (12 significant digits, E notation) |
+| `src/format.ts` | Number → display text (12 significant digits, E notation), moving the decimal point |
 | `src/keypad.ts` | Every button: label, what it inserts, its 2nd / hyp variants, its keyboard key |
 | `src/main.ts` | UI: display, keypad, keyboard, history, memory |
 | `src/storage.ts` | Saves angle mode, Ans, memory and history in `localStorage` |
 | `tests/engine.test.ts` | Vitest tests for the engine and formatting |
+| `tests/format.test.ts` | Vitest tests for moving the decimal point |
 | `tests/solve.test.ts` | Vitest tests for equations and the decimal comma |
 | `tests/editor.test.ts` | Vitest tests for the formula editor (runs in happy-dom) |
 
