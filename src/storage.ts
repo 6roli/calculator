@@ -8,7 +8,7 @@ export interface HistoryEntry {
   value: number;
   /** The formula as a tree (fractions, exponents…), see editor.ts. Older entries have only `expr`. */
   doc?: unknown;
-  /** An equation: `result` lists the values of x ("2" or "−2; 2"), `value` is the first. */
+  /** An equation: `result` is the solution as text ("2", "±2", "±60 + 360k"), `value` the one kept in Ans. */
   eq?: boolean;
 }
 

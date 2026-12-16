@@ -4,15 +4,23 @@
  * Both sides are evaluated by the normal engine with a value for x, so every function works
  * in an equation too. The equation becomes f(x) = left − right, and we look for f(x) = 0:
  *   1. Linear (a·x + b): checked at a few points, then solved exactly: x = −b / a.
- *   2. Anything else: f is sampled from −10⁸ to 10⁸ (densely near 0). Each sign change is
+ *   2. Periodic (trigonometry): one period is searched, and the answer is the general solution:
+ *      cos(x) = 0.5 → x = ±60 + 360k, not a long list of repeated values.
+ *   3. Anything else: f is sampled from −10⁸ to 10⁸ (densely near 0). Each sign change is
  *      narrowed down by bisection; each dip of |f| that touches 0 (x² = 0) by a ternary search.
  *      Sign changes caused by a pole (1/x) are thrown away because f does not get near 0 there.
  * Found roots are tidied to the shortest decimal that is just as good (1.9999999999 → 2).
  */
 import { CalcError, evaluate, tokenize, type EvalContext } from './engine.ts';
+import { formatNumber } from './format.ts';
+
+/** The solutions repeat every `value`; `pi` is true when that is a multiple of π (radians). */
+export interface Period { value: number; pi: boolean }
 
 export type Solution =
-  | { kind: 'roots'; roots: number[]; /** More roots exist than are listed. */ more: boolean }
+  | { kind: 'roots'; roots: number[]; /** More roots exist than are listed. */ more: boolean;
+      /** Set when the roots repeat for ever: `roots` then has only those of one period, around 0. */
+      period?: Period }
   | { kind: 'all' }
   | { kind: 'none' };
 
@@ -48,8 +56,120 @@ export function solve(text: string, ctx: EvalContext): Solution {
   const probes = [0, 1, 2, -1, 0.5, 10, -7.3, 100];
   if (probes.every((p) => Number.isNaN(f(p)))) exact(probes[0]!);
 
-  return linear(f) ?? search(f);
+  return linear(f) ?? periodic(f, ctx) ?? search(f);
 }
+
+// ── Periodic equations ─────────────────────────────────────────────────────
+
+/** Periods tried, as fractions of a full turn, shortest first: cos(3x) → 1/3, sin(x/2) → 2. */
+const TURNS = [1 / 12, 1 / 10, 1 / 8, 1 / 6, 1 / 5, 1 / 4, 1 / 3, 1 / 2, 1, 3 / 2, 2, 3, 4, 5, 6, 8, 10, 12];
+
+function findPeriod(f: (x: number) => number, ctx: EvalContext): Period | undefined {
+  const candidates: Period[] = ctx.angle === 'deg'
+    ? TURNS.map((t) => ({ value: 360 * t, pi: false }))
+    : [
+        ...TURNS.map((t) => ({ value: 2 * Math.PI * t, pi: true })),
+        ...TURNS.map((t) => ({ value: 2 * t, pi: false })), // sin(πx)
+      ];
+  return candidates.find(({ value: p }) => {
+    let checked = 0;
+    for (let i = -12; i <= 12; i++) {
+      // Irregular points, both close to 0 and spread over the period.
+      for (const x of [i * 0.2718 + 0.0577, (i * p) / 11.3 + 0.0131]) {
+        const [a, b] = [f(x), f(x + p)];
+        if (Number.isNaN(a) !== Number.isNaN(b)) return false;
+        if (Number.isNaN(a)) continue;
+        if (Math.abs(a - b) > 1e-9 * Math.max(1, Math.abs(a), a * a)) return false;
+        checked++;
+      }
+    }
+    return checked >= 20;
+  });
+}
+
+function periodic(f: (x: number) => number, ctx: EvalContext): Solution | undefined {
+  const period = findPeriod(f, ctx);
+  if (!period) return undefined;
+  const p = period.value;
+  const steps = 4000;
+  // A little more than one period, so a root at the very edge is not missed.
+  const xs = Array.from({ length: steps + 41 }, (_, i) => ((i - 20) / steps - 0.5) * p);
+  const inside = scan(f, xs)
+    .map((r) => (r <= -p / 2 + 1e-7 * p ? r + p : r > p / 2 + 1e-7 * p ? r - p : r))
+    .map((r) => (period.pi ? snapToPi(f, r) : r));
+  const roots = unique(inside);
+  if (roots.length === 0) return { kind: 'none' };
+
+  // Evenly spaced roots are one family: sin x = 0 → 180k, not "0 + 360k; 180 + 360k".
+  const gap = p / roots.length;
+  if (roots.length > 1 && roots.every((r, i) => i === 0 || Math.abs(r - roots[i - 1]! - gap) < 1e-6 * p)) {
+    const first = roots.find((r) => r > -1e-9 * p)!;
+    return { kind: 'roots', roots: [first], more: false, period: { value: gap, pi: period.pi } };
+  }
+  return roots.length > MAX_ROOTS ? undefined : { kind: 'roots', roots, more: false, period };
+}
+
+/** r as a fraction of π with a small denominator, or undefined. */
+function piFraction(r: number): [number, number] | undefined {
+  for (let d = 1; d <= 60; d++) {
+    const n = Math.round((r / Math.PI) * d);
+    if (Math.abs((n * Math.PI) / d - r) < 1e-8) return [n, d];
+  }
+  return undefined;
+}
+
+function snapToPi(f: (x: number) => number, r: number): number {
+  const q = piFraction(r);
+  if (!q) return r;
+  const exact = (q[0] * Math.PI) / q[1];
+  return Math.abs(f(exact)) <= Math.max(1e-12, Math.abs(f(r))) ? exact : r;
+}
+
+// ── Solutions as text ──────────────────────────────────────────────────────
+
+/** "2π/3", "π", "−π/2" or undefined when r is not a simple fraction of π. */
+function piText(r: number): string | undefined {
+  const q = piFraction(r);
+  if (!q || q[0] === 0) return undefined;
+  const n = Math.abs(q[0]);
+  return `${r < 0 ? '−' : ''}${n === 1 ? '' : n}π${q[1] === 1 ? '' : `/${q[1]}`}`;
+}
+
+/**
+ * The solution as shown after "x =": "2", "±2", "2; 3", "±1.35495 + 2πk".
+ * Several or repeating values are shortened to 6 digits; the full value stays in Ans.
+ */
+export function solutionText(sol: Extract<Solution, { kind: 'roots' }>): string {
+  const { roots, period, more } = sol;
+  const near = (a: number, b: number) => Math.abs(a - b) <= 1e-7 * Math.max(1, Math.abs(a));
+  const items: { value: number; both: boolean }[] = [];
+  for (const r of [...roots].sort((a, b) => Math.abs(a) - Math.abs(b) || b - a)) {
+    const twin = items.find((i) => r !== 0 && near(i.value, -r));
+    if (twin) { twin.both = true; twin.value = Math.abs(r); }
+    else items.push({ value: r, both: false });
+  }
+  if (!items.some((i) => i.both)) items.sort((a, b) => a.value - b.value);
+
+  const short = period !== undefined || items.length > 1;
+  const num = (v: number) =>
+    (period?.pi ? piText(v) : undefined) ?? formatNumber(short ? Number(v.toPrecision(6)) : v);
+  const texts = items.map((i) => (i.both ? '±' : '') + num(i.value));
+  if (!period) return texts.join('; ') + (more ? '; …' : '');
+
+  const size = (period.pi ? piText(period.value) : undefined) ?? formatNumber(period.value);
+  const every = size.includes('/') ? `(${size})k` : `${size === '1' ? '' : size}k`;
+  if (texts.length === 1 && texts[0] === '0') return every;
+  return texts.length <= 2
+    ? texts.map((t) => `${t} + ${every}`).join('; ')
+    : `${texts.join('; ')} (+ ${every})`;
+}
+
+/** The value kept in Ans: the smallest solution ≥ 0, or the one closest to 0. */
+export function mainRoot(roots: number[]): number {
+  return roots.find((r) => r >= 0) ?? roots.at(-1)!;
+}
+
+// ── General search ─────────────────────────────────────────────────────────
 
 /** Exact answer when f(x) = a·x + b, else undefined. */
 function linear(f: (x: number) => number): Solution | undefined {
@@ -80,8 +200,8 @@ function grid(): number[] {
   return xs.sort((a, b) => a - b);
 }
 
-function search(f: (x: number) => number): Solution {
-  const xs = grid();
+/** Every root of f between the sample points xs. */
+function scan(f: (x: number) => number, xs: number[]): number[] {
   const ys = xs.map(f);
   const found: number[] = [];
 
@@ -104,14 +224,23 @@ function search(f: (x: number) => number): Solution {
   }
   const last = ys.at(-1)!;
   if (last === 0) found.push(xs.at(-1)!);
+  return found.map((r) => tidy(f, r));
+}
 
+/** Sorted, without repeats. */
+function unique(found: number[]): number[] {
   const roots: number[] = [];
-  for (const r of found.map((r) => tidy(f, r)).sort((a, b) => a - b)) {
+  for (const r of [...found].sort((a, b) => a - b)) {
     const prev = roots.at(-1);
     if (prev === undefined || Math.abs(r - prev) > 1e-7 * Math.max(1, Math.abs(r))) roots.push(r);
   }
+  return roots;
+}
+
+function search(f: (x: number) => number): Solution {
+  const roots = unique(scan(f, grid()));
   if (roots.length === 0) return { kind: 'none' };
-  // With many roots (sin x = 0 has infinitely many), keep the ones nearest to 0.
+  // With many roots, keep the ones nearest to 0.
   const shown = [...roots].sort((a, b) => Math.abs(a) - Math.abs(b)).slice(0, MAX_ROOTS).sort((a, b) => a - b);
   return { kind: 'roots', roots: shown, more: roots.length > MAX_ROOTS };
 }

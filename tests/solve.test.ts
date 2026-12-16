@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluate, type EvalContext } from '../src/engine.ts';
-import { hasUnknown, isEquation, solve } from '../src/solve.ts';
+import { hasUnknown, isEquation, mainRoot, solutionText, solve } from '../src/solve.ts';
 
 const deg: EvalContext = { angle: 'deg', ans: 0, memory: 0 };
 const rad: EvalContext = { ...deg, angle: 'rad' };
@@ -58,9 +58,9 @@ describe('equations', () => {
     expect(solve('x^(2) = −1', deg).kind).toBe('none');
     expect(solve('2x = x + x', deg).kind).toBe('all');
   });
-  it('lists the roots closest to 0 when there are many', () => {
-    const s = solve('sin(x) = 0', rad);
-    expect(s.kind === 'roots' && s.more).toBe(true);
+  it('lists the roots closest to 0 when there are many that do not repeat evenly', () => {
+    const s = solve('sin(x^(2)) = 0', rad);
+    expect(s.kind === 'roots' && s.more && !s.period).toBe(true);
   });
   it('explains mistakes', () => {
     expect(() => solve('x = 1 = 2', deg)).toThrow(/one “=”/);
@@ -74,5 +74,51 @@ describe('equations', () => {
     expect(isEquation('2 + 2')).toBe(false);
     expect(hasUnknown('2x + 1')).toBe(true);
     expect(hasUnknown('exp(2)')).toBe(false);
+  });
+});
+
+describe('solutions as text', () => {
+  const text = (eq: string, ctx = deg) => {
+    const s = solve(eq, ctx);
+    if (s.kind !== 'roots') throw new Error(`expected roots, got ${s.kind}`);
+    return solutionText(s);
+  };
+  it('gives the general solution of periodic equations', () => {
+    expect(text('0.166+0.688×cos(x)+cos(2x)×0.345=0', rad)).toMatch(/^±1\.35\d+ \+ 2πk$/);
+    expect(text('cos(x) = 0.5')).toBe('±60 + 360k');
+    expect(text('cos(x) = 0.5', rad)).toBe('±π/3 + 2πk');
+    expect(text('sin(x) = 0.5')).toBe('30 + 360k; 150 + 360k');
+    expect(text('sin(x) = 1', rad)).toBe('π/2 + 2πk');
+    expect(text('cos(x) = −1')).toBe('180 + 360k');
+    expect(text('tan(x) = 1')).toBe('45 + 180k');
+  });
+  it('merges evenly spaced solutions', () => {
+    expect(text('sin(x) = 0')).toBe('180k');
+    expect(text('sin(x) = 0', rad)).toBe('πk');
+    expect(text('cos(x) = 0', rad)).toBe('π/2 + πk');
+    expect(text('sin(2x) = 0', rad)).toBe('(π/2)k');
+    expect(text('sin(πx) = 0', rad)).toBe('k');
+  });
+  it('finds periods other than one turn', () => {
+    expect(text('cos(3x) = 0.5')).toBe('±20 + 120k');
+    expect(text('sin(x÷2) = 1')).toBe('180 + 720k');
+  });
+  it('does not take other equations for periodic ones', () => {
+    for (const eq of ['x + sin(x) = 1', 'exp(−x^(2)) = 0.5', 'x^(2) = 2', '1÷x = 2', 'floor(x) = 3.5 − x']) {
+      const s = solve(eq, rad);
+      expect(s.kind === 'roots' && s.period !== undefined, eq).toBe(false);
+    }
+    expect(solve('sin(x) = 2', deg).kind).toBe('none');
+  });
+  it('writes opposite values with ± and shortens lists', () => {
+    expect(text('2x + 1 = 7')).toBe('3');
+    expect(text('3x = 1')).toBe('0.333333333333');
+    expect(text('x^(2) = 4')).toBe('±2');
+    expect(text('x^(2) − 5x + 6 = 0')).toBe('2; 3');
+    expect(text('x^(2) − x = 1')).toBe('−0.618034; 1.61803');
+  });
+  it('keeps the smallest solution ≥ 0 for Ans', () => {
+    expect(mainRoot([-2, 2])).toBe(2);
+    expect(mainRoot([-3, -1])).toBe(-1);
   });
 });

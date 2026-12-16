@@ -12,7 +12,11 @@ root signs** — so long formulas stay readable.
 - **Factorial** (also non-integers, via the gamma function), **percent**, `mod`, `abs`, `floor`, `ceil`, `round`
 - **Combinatorics:** `nCr`, `nPr`, `gcd`, `lcm`, `min`, `max`
 - **Equations in x:** type `x*0,5 + 8*0,5 = 5` and press Enter → `x = 2`. Linear equations are solved exactly;
-  any other (`x^2 − 5x + 6 = 0`, `2^x = 1024`, `sin(x) = 0.5`) numerically, listing every real root
+  any other (`x^2 − 5x + 6 = 0`, `2^x = 1024`) numerically, listing every real root. Opposite values are
+  written together (`x^2 = 4` → `±2`)
+- **Trigonometric equations** give the general solution instead of a list: `cos(x) = 0.5` → `±60 + 360k`
+  (`±π/3 + 2πk` in radians), with `k` any whole number. Several or repeating values show 6 digits; `Ans` keeps
+  the smallest solution ≥ 0 in full precision
 - **Decimal comma:** `0,5` means 0.5, except inside `log( )`, `max( )`… where the comma separates values
 - **Ans**, **memory** (MC / MR / M+ / M−), and a **history** you can click to reuse — kept in the browser between visits
 - Scientific notation in and out (`1.5E3`), at most 12 significant digits shown, so `0.1+0.2` shows `0.3`
@@ -64,7 +68,7 @@ unary −          so −2^2 = −4
 | File | What it does |
 |---|---|
 | `src/engine.ts` | Tokenizer, parser, functions and constants (plus the decimal comma) |
-| `src/solve.ts` | Equations in x: exact for linear ones, sampling + bisection for the rest |
+| `src/solve.ts` | Equations in x: exact for linear ones, general solution for periodic ones, sampling + bisection for the rest; solution → text |
 | `src/editor.ts` | Formula editor: tree, cursor, `//` and `^` shortcuts, drawing, tree → text |
 | `src/format.ts` | Number → display text (12 significant digits, E notation) |
 | `src/keypad.ts` | Every button: label, what it inserts, its 2nd / hyp variants, its keyboard key |
