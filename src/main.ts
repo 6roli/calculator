@@ -4,7 +4,7 @@ import { CalcError, evaluate, type AngleMode, type EvalContext } from './engine.
 import { MathEditor, renderStatic } from './editor.ts';
 import { formatNumber, groupThousands } from './format.ts';
 import { ALL_KEYS, NUMPAD, SCIENCE, type Action, type Face, type Key } from './keypad.ts';
-import { hasUnknown, isEquation, solve, type Solution } from './solve.ts';
+import { hasUnknown, isEquation, mainRoot, solutionText, solve } from './solve.ts';
 import { load, save, type HistoryEntry } from './storage.ts';
 
 // ── State ──────────────────────────────────────────────────────────────────
@@ -19,6 +19,8 @@ const state = {
   hyp: false,
   /** True right after "=": typing a number starts a new calculation, an operator continues it. */
   justEvaluated: false,
+  /** False when the display shows several solutions ("±2"): continuing then uses Ans instead. */
+  resultIsNumber: true,
   /** Position while browsing history with ↑/↓ (−1 = not browsing). */
   historyCursor: -1,
   /** What the user was typing before browsing history, restored with ↓. */
@@ -141,8 +143,9 @@ function startTyping(continues: boolean): void {
   clearError();
   if (!state.justEvaluated) return;
   state.justEvaluated = false;
-  if (continues) editor.end();
-  else editor.clear();
+  if (continues && state.resultIsNumber) return editor.end();
+  editor.clear();
+  if (continues) editor.typeText('Ans');
 }
 
 /** "/" types ÷, and "//" turns it into a fraction. */
@@ -175,7 +178,7 @@ function onEdit(): void {
   try {
     if (isEquation(text)) {
       const sol = solve(text, ctx());
-      if (sol.kind === 'roots') preview.textContent = `x = ${rootsText(sol, true)}`;
+      if (sol.kind === 'roots') preview.textContent = `x = ${solutionText(sol)}`;
       return;
     }
     preview.textContent = `= ${groupThousands(formatNumber(evaluate(text, ctx())))}`;
@@ -206,12 +209,6 @@ function showError(message: string): void {
 
 // ── Calculating ────────────────────────────────────────────────────────────
 
-/** Roots as text: "2", or "−2; 2" when there are several ("; …" if more exist). */
-function rootsText(sol: Extract<Solution, { kind: 'roots' }>, grouped = false): string {
-  const fmt = (r: number) => (grouped ? groupThousands(formatNumber(r)) : formatNumber(r));
-  return sol.roots.map(fmt).join('; ') + (sol.more ? '; …' : '');
-}
-
 /** "=" or Enter on an equation (x … = …): finds x. */
 function solveEquation(): void {
   const expr = editor.toText();
@@ -219,8 +216,8 @@ function solveEquation(): void {
   if (sol.kind === 'none') return showError('No real solution for x');
   if (sol.kind === 'all') return showNote('True for every x');
 
-  const result = rootsText(sol);
-  const value = sol.roots[0]!;
+  const result = solutionText(sol);
+  const value = mainRoot(sol.roots);
   const doc = editor.serialize();
   state.ans = value;
   state.history.unshift({ expr, result, value, doc, eq: true });
@@ -231,9 +228,11 @@ function solveEquation(): void {
   previous.replaceChildren(renderStatic(doc, expr), '  ⇒  x =');
   previous.classList.remove('error');
   editor.clear();
-  editor.typeText(result);
-  preview.textContent = '';
+  // Character by character: typeText would turn the "/" of "π/2" into ÷.
+  for (const ch of result) editor.typeChar(ch);
+  preview.textContent = sol.period ? 'k = any whole number (0, ±1, ±2…)' : '';
   state.justEvaluated = true;
+  state.resultIsNumber = result === formatNumber(value);
   renderHistory();
 }
 
@@ -273,6 +272,7 @@ function calculate(): void {
     editor.typeText(result);
     preview.textContent = '';
     state.justEvaluated = true;
+    state.resultIsNumber = true;
     renderHistory();
   } catch (err) {
     showError(err instanceof CalcError ? err.message : 'Error');
@@ -282,7 +282,7 @@ function calculate(): void {
 /** M+ / M−: adds the current formula's value (or the last result) to memory. */
 function addToMemory(sign: 1 | -1): void {
   let value = state.ans;
-  if (!editor.isEmpty()) {
+  if (!editor.isEmpty() && !state.justEvaluated) {
     try { value = evaluate(editor.toText(), ctx()); }
     catch (err) { return showError(err instanceof CalcError ? err.message : 'Error'); }
   }
